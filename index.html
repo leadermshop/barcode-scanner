@@ -1,0 +1,1417 @@
+<!DOCTYPE html>
+
+<html lang="en">
+
+<head>
+
+  <meta charset="UTF-8">
+
+  <meta
+    name="viewport"
+    content="width=device-width, initial-scale=1.0"
+  >
+
+  <title>Barcode Scanner</title>
+
+
+  <!--
+    Quagga2 barcode scanner.
+
+    We only enable Code 39 below.
+  -->
+
+  <script
+    src="https://cdn.jsdelivr.net/npm/@ericblade/quagga2@1.8.4/dist/quagga.min.js">
+  </script>
+
+
+  <style>
+
+    * {
+      box-sizing: border-box;
+    }
+
+
+    body {
+
+      margin: 0;
+
+      padding: 20px;
+
+      background: #f4f6f8;
+
+      font-family:
+        -apple-system,
+        BlinkMacSystemFont,
+        "Segoe UI",
+        Arial,
+        sans-serif;
+
+      color: #222;
+
+    }
+
+
+    .container {
+
+      width: 100%;
+
+      max-width: 520px;
+
+      margin: auto;
+
+    }
+
+
+    h1 {
+
+      text-align: center;
+
+      margin: 10px 0 25px;
+
+    }
+
+
+    .card {
+
+      background: white;
+
+      padding: 20px;
+
+      border-radius: 16px;
+
+      box-shadow:
+        0 4px 20px
+        rgba(0,0,0,0.08);
+
+    }
+
+
+    label {
+
+      display: block;
+
+      font-weight: 600;
+
+      margin-bottom: 8px;
+
+    }
+
+
+    select {
+
+      width: 100%;
+
+      padding: 14px;
+
+      border: 1px solid #ccc;
+
+      border-radius: 8px;
+
+      font-size: 16px;
+
+      background: white;
+
+      margin-bottom: 15px;
+
+    }
+
+
+    button {
+
+      width: 100%;
+
+      padding: 15px;
+
+      border: 0;
+
+      border-radius: 8px;
+
+      font-size: 16px;
+
+      font-weight: 600;
+
+      cursor: pointer;
+
+    }
+
+
+    button:disabled {
+
+      background: #aaa !important;
+
+      cursor: not-allowed;
+
+    }
+
+
+    #scanButton {
+
+      background: #1976d2;
+
+      color: white;
+
+    }
+
+
+    #submitButton {
+
+      background: #2e7d32;
+
+      color: white;
+
+    }
+
+
+    #stopButton {
+
+      background: #c62828;
+
+      color: white;
+
+      margin-top: 10px;
+
+    }
+
+
+    .user-info {
+
+      background: #eef5ff;
+
+      border-radius: 8px;
+
+      padding: 12px;
+
+      margin-bottom: 15px;
+
+      display: none;
+
+    }
+
+
+    .user-info div {
+
+      margin: 4px 0;
+
+    }
+
+
+    #scanner {
+
+      display: none;
+
+      position: relative;
+
+      width: 100%;
+
+      margin-top: 20px;
+
+      border-radius: 12px;
+
+      overflow: hidden;
+
+      background: #000;
+
+    }
+
+
+    #scanner video {
+
+      width: 100%;
+
+      display: block;
+
+    }
+
+
+    #scanner canvas {
+
+      position: absolute;
+
+      top: 0;
+
+      left: 0;
+
+    }
+
+
+    .scan-line {
+
+      position: absolute;
+
+      z-index: 10;
+
+      top: 50%;
+
+      left: 8%;
+
+      width: 84%;
+
+      height: 3px;
+
+      background: #00ff00;
+
+      box-shadow:
+        0 0 10px #00ff00;
+
+      pointer-events: none;
+
+    }
+
+
+    .barcode-box {
+
+      margin-top: 20px;
+
+      padding: 15px;
+
+      text-align: center;
+
+      border: 2px dashed #bbb;
+
+      border-radius: 8px;
+
+      font-size: 20px;
+
+      font-weight: bold;
+
+      word-break: break-all;
+
+      display: none;
+
+    }
+
+
+    .status {
+
+      margin-top: 15px;
+
+      padding: 12px;
+
+      border-radius: 8px;
+
+      display: none;
+
+    }
+
+
+    .status.info {
+
+      background: #e3f2fd;
+
+      color: #1565c0;
+
+    }
+
+
+    .status.success {
+
+      background: #e8f5e9;
+
+      color: #2e7d32;
+
+    }
+
+
+    .status.error {
+
+      background: #ffebee;
+
+      color: #c62828;
+
+    }
+
+
+    .hidden {
+
+      display: none !important;
+
+    }
+
+
+    .small {
+
+      font-size: 13px;
+
+      color: #666;
+
+      text-align: center;
+
+      margin-top: 15px;
+
+    }
+
+  </style>
+
+</head>
+
+
+<body>
+
+
+<div class="container">
+
+
+  <h1>
+    Barcode Scanner
+  </h1>
+
+
+  <div class="card">
+
+
+    <!-- USER -->
+
+    <label for="userSelect">
+      Select your name
+    </label>
+
+
+    <select id="userSelect">
+
+      <option value="">
+        Loading users...
+      </option>
+
+    </select>
+
+
+    <!-- USER DETAILS -->
+
+    <div
+      id="userInfo"
+      class="user-info"
+    >
+
+      <div>
+        <strong>ID:</strong>
+        <span id="userId"></span>
+      </div>
+
+      <div>
+        <strong>Department:</strong>
+        <span id="userDepartment"></span>
+      </div>
+
+    </div>
+
+
+    <!-- SCAN -->
+
+    <button
+      id="scanButton"
+      disabled
+    >
+      📷 Scan Code 39
+    </button>
+
+
+    <!-- CAMERA -->
+
+    <div id="scanner">
+
+      <div class="scan-line"></div>
+
+    </div>
+
+
+    <button
+      id="stopButton"
+      class="hidden"
+    >
+      Stop Scanner
+    </button>
+
+
+    <!-- RESULT -->
+
+    <div
+      id="barcodeBox"
+      class="barcode-box"
+    >
+
+      <div
+        style="
+          font-size:14px;
+          font-weight:normal;
+          margin-bottom:8px;
+        "
+      >
+        Scanned Barcode
+      </div>
+
+
+      <div id="barcodeValue"></div>
+
+    </div>
+
+
+    <br>
+
+
+    <!-- SUBMIT -->
+
+    <button
+      id="submitButton"
+      disabled
+    >
+      ✓ Submit Scan
+    </button>
+
+
+    <!-- STATUS -->
+
+    <div
+      id="status"
+      class="status"
+    >
+    </div>
+
+
+    <div class="small">
+
+      Code 39 scanner
+
+    </div>
+
+
+  </div>
+
+
+</div>
+
+
+
+<script>
+
+
+// ==================================================
+// CONFIGURATION
+// ==================================================
+
+
+// IMPORTANT:
+// Replace this with your Google Apps Script
+// Web App URL.
+
+const API_URL =
+  "PASTE_YOUR_APPS_SCRIPT_URL_HERE";
+
+
+// ==================================================
+// VARIABLES
+// ==================================================
+
+let users = [];
+
+let selectedUser = null;
+
+let scannedBarcode = "";
+
+let scannerRunning = false;
+
+let detected = false;
+
+
+// ==================================================
+// DOM
+// ==================================================
+
+const userSelect =
+  document.getElementById(
+    "userSelect"
+  );
+
+const userInfo =
+  document.getElementById(
+    "userInfo"
+  );
+
+const userId =
+  document.getElementById(
+    "userId"
+  );
+
+const userDepartment =
+  document.getElementById(
+    "userDepartment"
+  );
+
+const scanButton =
+  document.getElementById(
+    "scanButton"
+  );
+
+const submitButton =
+  document.getElementById(
+    "submitButton"
+  );
+
+const stopButton =
+  document.getElementById(
+    "stopButton"
+  );
+
+const scanner =
+  document.getElementById(
+    "scanner"
+  );
+
+const barcodeBox =
+  document.getElementById(
+    "barcodeBox"
+  );
+
+const barcodeValue =
+  document.getElementById(
+    "barcodeValue"
+  );
+
+const status =
+  document.getElementById(
+    "status"
+  );
+
+
+// ==================================================
+// LOAD USERS
+// ==================================================
+
+function loadUsers() {
+
+  showStatus(
+    "Loading users...",
+    "info"
+  );
+
+
+  const callbackName =
+    "handleUsers_" +
+    Date.now();
+
+
+  window[callbackName] =
+    function(response) {
+
+      try {
+
+        if (!response.success) {
+
+          throw new Error(
+            response.error ||
+            "Unable to load users."
+          );
+
+        }
+
+
+        users =
+          response.users || [];
+
+
+        populateUsers();
+
+
+        clearStatus();
+
+
+      } catch (error) {
+
+        showError(error.message);
+
+      }
+
+
+      delete window[callbackName];
+
+    };
+
+
+  const script =
+    document.createElement(
+      "script"
+    );
+
+
+  script.src =
+    API_URL +
+    "?action=users" +
+    "&callback=" +
+    callbackName +
+    "&_=" +
+    Date.now();
+
+
+  script.onerror =
+    function() {
+
+      showError(
+        "Unable to connect to the backend."
+      );
+
+      delete window[callbackName];
+
+    };
+
+
+  document
+    .body
+    .appendChild(script);
+
+}
+
+
+// ==================================================
+// POPULATE USERS
+// ==================================================
+
+function populateUsers() {
+
+  userSelect.innerHTML = "";
+
+
+  const defaultOption =
+    document.createElement(
+      "option"
+    );
+
+
+  defaultOption.value = "";
+
+  defaultOption.textContent =
+    "-- Select your name --";
+
+
+  userSelect.appendChild(
+    defaultOption
+  );
+
+
+  users.forEach(
+    function(user) {
+
+      const option =
+        document.createElement(
+          "option"
+        );
+
+
+      option.value =
+        user.id;
+
+
+      option.textContent =
+        user.name +
+        " (" +
+        user.id +
+        ")";
+
+
+      userSelect.appendChild(
+        option
+      );
+
+    }
+  );
+
+}
+
+
+// ==================================================
+// USER SELECT
+// ==================================================
+
+userSelect.addEventListener(
+  "change",
+  function() {
+
+    const id =
+      this.value;
+
+
+    selectedUser =
+      users.find(
+        function(user) {
+          return user.id === id;
+        }
+      );
+
+
+    resetScan();
+
+
+    if (!selectedUser) {
+
+      userInfo.style.display =
+        "none";
+
+      scanButton.disabled =
+        true;
+
+      return;
+
+    }
+
+
+    userId.textContent =
+      selectedUser.id;
+
+
+    userDepartment.textContent =
+      selectedUser.department ||
+      "-";
+
+
+    userInfo.style.display =
+      "block";
+
+
+    scanButton.disabled =
+      false;
+
+
+    showStatus(
+      "Ready to scan.",
+      "info"
+    );
+
+  }
+);
+
+
+// ==================================================
+// START SCANNER
+// ==================================================
+
+scanButton.addEventListener(
+  "click",
+  startScanner
+);
+
+
+async function startScanner() {
+
+  if (scannerRunning) {
+    return;
+  }
+
+
+  if (!selectedUser) {
+
+    showError(
+      "Please select your name first."
+    );
+
+    return;
+
+  }
+
+
+  detected = false;
+
+
+  scanner.style.display =
+    "block";
+
+
+  stopButton.classList.remove(
+    "hidden"
+  );
+
+
+  scanButton.disabled =
+    true;
+
+
+  showStatus(
+    "Starting camera...",
+    "info"
+  );
+
+
+  try {
+
+    // Ask browser for camera permission.
+    //
+    // This is now running directly on
+    // GitHub Pages, not inside Apps Script.
+
+    const stream =
+      await navigator.mediaDevices
+        .getUserMedia({
+
+          video: {
+
+            facingMode: {
+              ideal: "environment"
+            },
+
+            width: {
+              ideal: 1280
+            },
+
+            height: {
+              ideal: 720
+            }
+
+          },
+
+          audio: false
+
+        });
+
+
+    // Stop this permission-test stream.
+    stream
+      .getTracks()
+      .forEach(
+        track => track.stop()
+      );
+
+
+  } catch (error) {
+
+    scanner.style.display =
+      "none";
+
+
+    stopButton.classList.add(
+      "hidden"
+    );
+
+
+    scanButton.disabled =
+      false;
+
+
+    showError(
+      "Camera access failed. " +
+      "Please allow camera permission " +
+      "for this website."
+    );
+
+
+    console.error(error);
+
+    return;
+
+  }
+
+
+  // ------------------------------------------------
+  // START QUAGGA
+  // ------------------------------------------------
+
+  Quagga.init({
+
+    inputStream: {
+
+      name: "Live",
+
+      type: "LiveStream",
+
+      target: scanner,
+
+      constraints: {
+
+        facingMode: "environment",
+
+        width: {
+          ideal: 1280
+        },
+
+        height: {
+          ideal: 720
+        }
+
+      }
+
+    },
+
+
+    locator: {
+
+      patchSize: "medium",
+
+      halfSample: true
+
+    },
+
+
+    numOfWorkers:
+      navigator.hardwareConcurrency ||
+      2,
+
+
+    frequency: 10,
+
+
+    decoder: {
+
+      readers: [
+
+        "code_39_reader"
+
+      ]
+
+    },
+
+
+    locate: true
+
+  },
+
+  function(error) {
+
+
+    if (error) {
+
+      console.error(error);
+
+
+      scannerRunning =
+        false;
+
+
+      scanner.style.display =
+        "none";
+
+
+      stopButton.classList.add(
+        "hidden"
+      );
+
+
+      scanButton.disabled =
+        false;
+
+
+      showError(
+        "Scanner could not start. " +
+        error.message
+      );
+
+
+      return;
+
+    }
+
+
+    scannerRunning =
+      true;
+
+
+    Quagga.start();
+
+
+    showStatus(
+      "Point the rear camera at the Code 39 barcode.",
+      "info"
+    );
+
+
+  });
+
+
+  Quagga.onDetected(
+    onBarcodeDetected
+  );
+
+}
+
+
+// ==================================================
+// BARCODE DETECTED
+// ==================================================
+
+function onBarcodeDetected(
+  result
+) {
+
+  if (detected) {
+    return;
+  }
+
+
+  if (
+    !result ||
+    !result.codeResult
+  ) {
+    return;
+  }
+
+
+  const code =
+    result.codeResult.code;
+
+
+  if (!code) {
+    return;
+  }
+
+
+  // Code 39 validation
+
+  const valid =
+    /^[A-Z0-9\-\.\$\/\+\%\s]+$/
+      .test(
+        code.toUpperCase()
+      );
+
+
+  if (!valid) {
+    return;
+  }
+
+
+  detected = true;
+
+
+  scannedBarcode =
+    code.toUpperCase();
+
+
+  stopScanner();
+
+
+  barcodeValue.textContent =
+    scannedBarcode;
+
+
+  barcodeBox.style.display =
+    "block";
+
+
+  submitButton.disabled =
+    false;
+
+
+  showStatus(
+    "Barcode detected. Check the value and submit.",
+    "info"
+  );
+
+}
+
+
+// ==================================================
+// STOP SCANNER
+// ==================================================
+
+function stopScanner() {
+
+  if (!scannerRunning) {
+
+    scanner.style.display =
+      "none";
+
+    return;
+
+  }
+
+
+  try {
+
+    Quagga.offDetected(
+      onBarcodeDetected
+    );
+
+
+    Quagga.stop();
+
+
+  } catch (error) {
+
+    console.error(error);
+
+  }
+
+
+  scannerRunning =
+    false;
+
+
+  scanner.style.display =
+    "none";
+
+
+  stopButton.classList.add(
+    "hidden"
+  );
+
+
+  scanButton.disabled =
+    false;
+
+}
+
+
+stopButton.addEventListener(
+  "click",
+  function() {
+
+    stopScanner();
+
+    showStatus(
+      "Scanner stopped.",
+      "info"
+    );
+
+  }
+);
+
+
+// ==================================================
+// SUBMIT SCAN
+// ==================================================
+
+submitButton.addEventListener(
+  "click",
+  submitScan
+);
+
+
+function submitScan() {
+
+  if (!selectedUser) {
+
+    showError(
+      "Please select your name."
+    );
+
+    return;
+
+  }
+
+
+  if (!scannedBarcode) {
+
+    showError(
+      "Please scan a barcode first."
+    );
+
+    return;
+
+  }
+
+
+  submitButton.disabled =
+    true;
+
+
+  scanButton.disabled =
+    true;
+
+
+  showStatus(
+    "Saving scan...",
+    "info"
+  );
+
+
+  // ------------------------------------------------
+  // POST TO GOOGLE APPS SCRIPT
+  // ------------------------------------------------
+
+  const form =
+    document.createElement(
+      "form"
+    );
+
+
+  form.method =
+    "POST";
+
+
+  form.action =
+    API_URL;
+
+
+  form.target =
+    "submitFrame";
+
+
+  form.style.display =
+    "none";
+
+
+  const userInput =
+    document.createElement(
+      "input"
+    );
+
+
+  userInput.name =
+    "userId";
+
+
+  userInput.value =
+    selectedUser.id;
+
+
+  const barcodeInput =
+    document.createElement(
+      "input"
+    );
+
+
+  barcodeInput.name =
+    "barcode";
+
+
+  barcodeInput.value =
+    scannedBarcode;
+
+
+  form.appendChild(
+    userInput
+  );
+
+
+  form.appendChild(
+    barcodeInput
+  );
+
+
+  document.body.appendChild(
+    form
+  );
+
+
+  form.submit();
+
+
+  form.remove();
+
+
+  // We can't reliably read the response from
+  // another domain, so we treat successful
+  // submission as completed here.
+  //
+  // The Apps Script backend performs the actual
+  // validation before writing to the Sheet.
+
+  setTimeout(
+    function() {
+
+      showStatus(
+        "✓ Scan submitted successfully.",
+        "success"
+      );
+
+
+      resetScan();
+
+
+      submitButton.disabled =
+        true;
+
+
+      scanButton.disabled =
+        false;
+
+    },
+    1000
+  );
+
+}
+
+
+// ==================================================
+// RESET
+// ==================================================
+
+function resetScan() {
+
+  stopScanner();
+
+
+  scannedBarcode =
+    "";
+
+
+  detected =
+    false;
+
+
+  barcodeBox.style.display =
+    "none";
+
+
+  barcodeValue.textContent =
+    "";
+
+
+  submitButton.disabled =
+    true;
+
+}
+
+
+// ==================================================
+// STATUS
+// ==================================================
+
+function showStatus(
+  message,
+  type
+) {
+
+  status.textContent =
+    message;
+
+
+  status.className =
+    "status " +
+    type;
+
+
+  status.style.display =
+    "block";
+
+}
+
+
+function showError(
+  message
+) {
+
+  showStatus(
+    "Error: " + message,
+    "error"
+  );
+
+}
+
+
+function clearStatus() {
+
+  status.style.display =
+    "none";
+
+}
+
+
+// ==================================================
+// START
+// ==================================================
+
+loadUsers();
+
+</script>
+
+
+<!--
+  Hidden iframe used as the target for
+  the cross-origin POST.
+-->
+
+<iframe
+  name="submitFrame"
+  style="display:none"
+></iframe>
+
+
+</body>
+
+</html>
