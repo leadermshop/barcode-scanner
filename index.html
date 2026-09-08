@@ -1456,47 +1456,116 @@ async function verifyBarcode(
   barcode
 ) {
 
-  const url =
-    API_URL +
-    "?action=verify" +
-    "&userId=" +
-    encodeURIComponent(userId) +
-    "&barcode=" +
-    encodeURIComponent(barcode) +
-    "&_=" +
-    Date.now();
+  return new Promise(
+    function(resolve, reject) {
+
+      const callbackName =
+        "verifyBarcode_" +
+        Date.now() +
+        "_" +
+        Math.floor(
+          Math.random() * 10000
+        );
 
 
-  const response =
-    await fetch(url);
+      window[callbackName] =
+        function(response) {
+
+          try {
+
+            if (
+              !response ||
+              response.success !== true
+            ) {
+
+              reject(
+                new Error(
+                  response &&
+                  response.error
+                    ? response.error
+                    : "Verification failed."
+                )
+              );
+
+              return;
+
+            }
 
 
-  if (!response.ok) {
-
-    throw new Error(
-      "Verification request failed."
-    );
-
-  }
+            resolve(
+              response.found === true
+            );
 
 
-  const result =
-    await response.json();
+          } finally {
+
+            delete window[callbackName];
+
+            if (script.parentNode) {
+
+              script.parentNode.removeChild(
+                script
+              );
+
+            }
+
+          }
+
+        };
 
 
-  if (!result.success) {
-
-    throw new Error(
-      result.error ||
-      "Verification failed."
-    );
-
-  }
+      const script =
+        document.createElement(
+          "script"
+        );
 
 
-  return result.found === true;
+      script.src =
+        API_URL +
+        "?action=verify" +
+        "&userId=" +
+        encodeURIComponent(userId) +
+        "&barcode=" +
+        encodeURIComponent(barcode) +
+        "&callback=" +
+        encodeURIComponent(callbackName) +
+        "&_=" +
+        Date.now();
+
+
+      script.onerror =
+        function() {
+
+          delete window[callbackName];
+
+
+          if (script.parentNode) {
+
+            script.parentNode.removeChild(
+              script
+            );
+
+          }
+
+
+          reject(
+            new Error(
+              "Unable to connect to verification endpoint."
+            )
+          );
+
+        };
+
+
+      document.body.appendChild(
+        script
+      );
+
+    }
+  );
 
 }
+
 
 // ==================================================
 // RESET
