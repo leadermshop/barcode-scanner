@@ -495,7 +495,7 @@
 // Web App URL.
 
 const API_URL =
-  "https://script.google.com/macros/s/AKfycbz_V6uxo0h6ga7vORywNM7ovUo8ap4WQTVCCw2TG6RkNOOg1DsaOZMRcyMjx8FP0IWdpA/exec";
+  "https://script.google.com/macros/s/AKfycbwiPl64PfG9CDE6PQ8r7l7m4ZGN9OT24Wt2dRBTxqxtCP4EGrbhcpJbB9VT6cvNuKFyZw/exec";
 
 
 // ==================================================
@@ -1391,15 +1391,21 @@ async function waitForBarcodeVerification(
     10;
 
 
-  const delay =
-    1000;
-
-
   for (
     let attempt = 1;
     attempt <= maxAttempts;
     attempt++
   ) {
+
+    showStatus(
+      "Verifying scan... (" +
+      attempt +
+      "/" +
+      maxAttempts +
+      ")",
+      "info"
+    );
+
 
     try {
 
@@ -1410,34 +1416,52 @@ async function waitForBarcodeVerification(
         );
 
 
+      console.log(
+        "Verification attempt",
+        attempt,
+        "result:",
+        found
+      );
+
+
       if (found) {
 
         return true;
 
       }
 
+
     } catch (error) {
 
       console.error(
-        "Verification attempt failed:",
+        "Verification attempt " +
+        attempt +
+        " failed:",
         error
       );
 
     }
 
 
-    // Wait before trying again.
+    // Wait 1 second before retrying.
 
-    await new Promise(
-      function(resolve) {
+    if (
+      attempt <
+      maxAttempts
+    ) {
 
-        setTimeout(
-          resolve,
-          delay
-        );
+      await new Promise(
+        function(resolve) {
 
-      }
-    );
+          setTimeout(
+            resolve,
+            1000
+          );
+
+        }
+      );
+
+    }
 
   }
 
@@ -1445,7 +1469,6 @@ async function waitForBarcodeVerification(
   return false;
 
 }
-
 
 // ==================================================
 // VERIFY BARCODE
@@ -1460,58 +1483,12 @@ async function verifyBarcode(
     function(resolve, reject) {
 
       const callbackName =
-        "verifyBarcode_" +
+        "verify_" +
         Date.now() +
         "_" +
         Math.floor(
-          Math.random() * 10000
+          Math.random() * 100000
         );
-
-
-      window[callbackName] =
-        function(response) {
-
-          try {
-
-            if (
-              !response ||
-              response.success !== true
-            ) {
-
-              reject(
-                new Error(
-                  response &&
-                  response.error
-                    ? response.error
-                    : "Verification failed."
-                )
-              );
-
-              return;
-
-            }
-
-
-            resolve(
-              response.found === true
-            );
-
-
-          } finally {
-
-            delete window[callbackName];
-
-            if (script.parentNode) {
-
-              script.parentNode.removeChild(
-                script
-              );
-
-            }
-
-          }
-
-        };
 
 
       const script =
@@ -1520,41 +1497,170 @@ async function verifyBarcode(
         );
 
 
-      script.src =
-        API_URL +
-        "?action=verify" +
-        "&userId=" +
-        encodeURIComponent(userId) +
-        "&barcode=" +
-        encodeURIComponent(barcode) +
-        "&callback=" +
-        encodeURIComponent(callbackName) +
-        "&_=" +
-        Date.now();
+      let completed = false;
 
 
-      script.onerror =
-        function() {
+      function cleanup() {
 
-          delete window[callbackName];
+        if (script.parentNode) {
+
+          script.parentNode.removeChild(
+            script
+          );
+
+        }
 
 
-          if (script.parentNode) {
+        delete window[callbackName];
 
-            script.parentNode.removeChild(
-              script
+      }
+
+
+      // ------------------------------------------
+      // TIMEOUT
+      // ------------------------------------------
+
+      const timeout =
+        setTimeout(
+          function() {
+
+            if (completed) {
+              return;
+            }
+
+
+            completed = true;
+
+
+            cleanup();
+
+
+            reject(
+              new Error(
+                "Verification request timed out."
+              )
             );
+
+          },
+          10000
+        );
+
+
+      // ------------------------------------------
+      // CALLBACK
+      // ------------------------------------------
+
+      window[callbackName] =
+        function(response) {
+
+          if (completed) {
+            return;
+          }
+
+
+          completed = true;
+
+
+          clearTimeout(
+            timeout
+          );
+
+
+          console.log(
+            "Verification response:",
+            response
+          );
+
+
+          cleanup();
+
+
+          if (
+            !response ||
+            response.success !== true
+          ) {
+
+            reject(
+              new Error(
+                response &&
+                response.error
+                  ? response.error
+                  : "Verification failed."
+              )
+            );
+
+            return;
 
           }
 
 
+          resolve(
+            response.found === true
+          );
+
+        };
+
+
+      // ------------------------------------------
+      // SCRIPT ERROR
+      // ------------------------------------------
+
+      script.onerror =
+        function() {
+
+          if (completed) {
+            return;
+          }
+
+
+          completed = true;
+
+
+          clearTimeout(
+            timeout
+          );
+
+
+          cleanup();
+
+
           reject(
             new Error(
-              "Unable to connect to verification endpoint."
+              "Could not connect to verification server."
             )
           );
 
         };
+
+
+      // ------------------------------------------
+      // REQUEST
+      // ------------------------------------------
+
+      script.src =
+        API_URL +
+        "?action=verify" +
+        "&userId=" +
+        encodeURIComponent(
+          userId
+        ) +
+        "&barcode=" +
+        encodeURIComponent(
+          barcode
+        ) +
+        "&callback=" +
+        encodeURIComponent(
+          callbackName
+        ) +
+        "&_=" +
+        Date.now();
+
+
+      console.log(
+        "Checking barcode:",
+        userId,
+        barcode
+      );
 
 
       document.body.appendChild(
@@ -1565,7 +1671,6 @@ async function verifyBarcode(
   );
 
 }
-
 
 // ==================================================
 // RESET
