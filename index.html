@@ -1186,7 +1186,7 @@ submitButton.addEventListener(
 );
 
 
-function submitScan() {
+async function submitScan() {
 
   if (!selectedUser) {
 
@@ -1213,9 +1213,15 @@ function submitScan() {
   submitButton.disabled =
     true;
 
-
   scanButton.disabled =
     true;
+
+
+  const userId =
+    selectedUser.id;
+
+  const barcode =
+    scannedBarcode;
 
 
   showStatus(
@@ -1261,7 +1267,7 @@ function submitScan() {
 
 
   userInput.value =
-    selectedUser.id;
+    userId;
 
 
   const barcodeInput =
@@ -1275,7 +1281,7 @@ function submitScan() {
 
 
   barcodeInput.value =
-    scannedBarcode;
+    barcode;
 
 
   form.appendChild(
@@ -1299,18 +1305,29 @@ function submitScan() {
   form.remove();
 
 
-  // We can't reliably read the response from
-  // another domain, so we treat successful
-  // submission as completed here.
-  //
-  // The Apps Script backend performs the actual
-  // validation before writing to the Sheet.
+  // ------------------------------------------------
+  // VERIFY
+  // ------------------------------------------------
 
-  setTimeout(
-    function() {
+  showStatus(
+    "Scan sent. Checking if it was added...",
+    "info"
+  );
+
+
+  try {
+
+    const verified =
+      await waitForBarcodeVerification(
+        userId,
+        barcode
+      );
+
+
+    if (verified) {
 
       showStatus(
-        "✓ Scan submitted successfully.",
+        "✓ Barcode successfully added.",
         "success"
       );
 
@@ -1325,12 +1342,161 @@ function submitScan() {
       scanButton.disabled =
         false;
 
-    },
-    1000
-  );
+
+      return;
+
+    }
+
+
+    throw new Error(
+      "Barcode was not found."
+    );
+
+
+  } catch (error) {
+
+    console.error(
+      "Verification error:",
+      error
+    );
+
+
+    showError(
+      "The scan could not be verified. Please check the Scans sheet before trying again."
+    );
+
+
+    submitButton.disabled =
+      false;
+
+
+    scanButton.disabled =
+      false;
+
+  }
 
 }
 
+
+// ==================================================
+// VERIFY WITH RETRIES
+// ==================================================
+
+async function waitForBarcodeVerification(
+  userId,
+  barcode
+) {
+
+  const maxAttempts =
+    10;
+
+
+  const delay =
+    1000;
+
+
+  for (
+    let attempt = 1;
+    attempt <= maxAttempts;
+    attempt++
+  ) {
+
+    try {
+
+      const found =
+        await verifyBarcode(
+          userId,
+          barcode
+        );
+
+
+      if (found) {
+
+        return true;
+
+      }
+
+    } catch (error) {
+
+      console.error(
+        "Verification attempt failed:",
+        error
+      );
+
+    }
+
+
+    // Wait before trying again.
+
+    await new Promise(
+      function(resolve) {
+
+        setTimeout(
+          resolve,
+          delay
+        );
+
+      }
+    );
+
+  }
+
+
+  return false;
+
+}
+
+
+// ==================================================
+// VERIFY BARCODE
+// ==================================================
+
+async function verifyBarcode(
+  userId,
+  barcode
+) {
+
+  const url =
+    API_URL +
+    "?action=verify" +
+    "&userId=" +
+    encodeURIComponent(userId) +
+    "&barcode=" +
+    encodeURIComponent(barcode) +
+    "&_=" +
+    Date.now();
+
+
+  const response =
+    await fetch(url);
+
+
+  if (!response.ok) {
+
+    throw new Error(
+      "Verification request failed."
+    );
+
+  }
+
+
+  const result =
+    await response.json();
+
+
+  if (!result.success) {
+
+    throw new Error(
+      result.error ||
+      "Verification failed."
+    );
+
+  }
+
+
+  return result.found === true;
+
+}
 
 // ==================================================
 // RESET
